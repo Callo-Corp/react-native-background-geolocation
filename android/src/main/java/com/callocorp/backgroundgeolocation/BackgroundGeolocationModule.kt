@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
@@ -144,29 +145,42 @@ class BackgroundGeolocationModule(reactContext: ReactApplicationContext) :
       promise.reject(E_TIMEOUT, "Location request timed out")
     }
 
+    fun settleCurrentPosition(location: Location?) {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      mainHandler.removeCallbacks(timeout)
+
+      if (location == null) {
+        promise.reject(E_LOCATION_UNAVAILABLE, "Location is unavailable")
+
+        return
+      }
+
+      promise.resolve(writeLocation(location, Arguments.createMap()))
+    }
+
     mainHandler.post {
       mainHandler.postDelayed(timeout, timeoutMs.toLong())
 
-      LocationManagerCompat.getCurrentLocation(
-        locationManager,
-        selectLocationProvider(locationManager),
-        cancellationSignal,
-        ContextCompat.getMainExecutor(reactApplicationContext)
-      ) { location ->
-        if (settled) {
-          return@getCurrentLocation
+      val provider = selectLocationProvider(locationManager)
+      val executor = ContextCompat.getMainExecutor(reactApplicationContext)
+
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val locationRequest = LocationRequest.Builder(0)
+          .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+          .setDurationMillis(timeoutMs.toLong())
+          .build()
+
+        locationManager.getCurrentLocation(provider, locationRequest, cancellationSignal, executor) { location ->
+          settleCurrentPosition(location)
         }
-
-        settled = true
-        mainHandler.removeCallbacks(timeout)
-
-        if (location == null) {
-          promise.reject(E_LOCATION_UNAVAILABLE, "Location is unavailable")
-
-          return@getCurrentLocation
+      } else {
+        LocationManagerCompat.getCurrentLocation(locationManager, provider, cancellationSignal, executor) { location ->
+          settleCurrentPosition(location)
         }
-
-        promise.resolve(writeLocation(location, Arguments.createMap()))
       }
     }
   }

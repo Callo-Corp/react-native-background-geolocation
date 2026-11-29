@@ -100,7 +100,7 @@ jobs:
 
       - run: |
           /usr/libexec/PlistBuddy \
-            -c "Add :NSLocationWhenInUseUsageDescription string End-to-end test" \
+            -c "Set :NSLocationWhenInUseUsageDescription End-to-end test" \
             -c "Add :UIBackgroundModes array" \
             -c "Add :UIBackgroundModes:0 string location" \
             ExampleApp/ios/ExampleApp/Info.plist
@@ -146,4 +146,4 @@ jobs:
         working-directory: ExampleApp
 
       - if: failure()
-        run: cat ExampleApp/metro.log
+        run: cat ExampleApp/metro.log || true
