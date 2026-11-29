@@ -40,7 +40,16 @@ async function runEndToEndTest() {
 
     stopped = true;
 
-    await BackgroundGeolocation.stop();
+    await report("stopping", null);
+
+    try {
+      await BackgroundGeolocation.stop();
+    } catch (error) {
+      await report("error", error instanceof Error ? error.message : error);
+
+      return;
+    }
+
     await report("stopped", null);
   });
 

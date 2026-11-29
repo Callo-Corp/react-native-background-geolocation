@@ -129,6 +129,9 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
         working-directory: ExampleApp/ios
 
+      - if: failure()
+        run: find ExampleApp/ios/build -name "react_native_background_geolocation-Swift.h" -exec cat {} \; || true
+
       - run: ccache --show-stats
 
       - run: |

@@ -25,6 +25,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
   private var positionRequests: [UUID: PositionRequest] = [:]
   private var tracking = false
 
+  @objc(initWithOnLocation:onProviderChange:)
   public convenience init(
     onLocation: @escaping ([String: Any]) -> Void,
     onProviderChange: @escaping ([String: Any]) -> Void
@@ -56,6 +57,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     locationManager.delegate = self
   }
 
+  @objc(requestPermissionWithResolve:)
   public func requestPermission(resolve: @escaping (String) -> Void) {
     if locationManager.authorizationStatus != .notDetermined {
       resolve(Self.authorizationStatus(locationManager.authorizationStatus))
@@ -70,6 +72,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  @objc(getProviderStateWithResolve:)
   public func getProviderState(resolve: @escaping ([String: Any]) -> Void) {
     let status = Self.authorizationStatus(locationManager.authorizationStatus)
 
@@ -82,6 +85,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  @objc(getCurrentPositionWithTimeoutMs:resolve:reject:)
   public func getCurrentPosition(
     timeoutMs: Double,
     resolve: @escaping ([String: Any]) -> Void,
@@ -120,6 +124,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     locationManager.requestLocation()
   }
 
+  @objc(startWithIntervalMs:distanceFilterMeters:resolve:reject:)
   public func start(
     intervalMs: Double,
     distanceFilterMeters: Double,

@@ -313,6 +313,20 @@ try {
 
   console.error(`End-to-end test failed on ${platform}: ${error.message}`);
   console.error(JSON.stringify(events, null, 2));
+
+  if (platform === "android") {
+    console.error(
+      run("adb", [
+        "logcat",
+        "-d",
+        "-v",
+        "time",
+        "*:W",
+        "ReactNativeJS:V",
+        "ActivityManager:I",
+      ]),
+    );
+  }
 } finally {
   clearInterval(locationRefresher);
   server.close();
