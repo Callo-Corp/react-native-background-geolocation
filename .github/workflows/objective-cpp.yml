@@ -2,6 +2,18 @@ name: Objective-C++
 
 on:
   push:
+    paths:
+      - "ios/*.h"
+      - "ios/*.mm"
+      - "ios/*.swift"
+      - ".clang-format"
+      - "react-native-background-geolocation.podspec"
+      - "src/codegen/**"
+      - "scripts/copy-codegen-spec.js"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.build.json"
+      - ".github/workflows/objective-cpp.yml"
 
 permissions:
   contents: read

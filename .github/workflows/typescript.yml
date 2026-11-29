@@ -2,6 +2,29 @@ name: TypeScript
 
 on:
   push:
+    paths:
+      - "src/**"
+      - "__tests__/**"
+      - "scripts/copy-codegen-spec.js"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.json"
+      - "tsconfig.build.json"
+      - "eslint.config.mjs"
+      - ".prettierrc.js"
+      - ".editorconfig"
+      - ".gitignore"
+      - "vitest.config.mts"
+      - "**.js"
+      - "**.ts"
+      - "**.tsx"
+      - "**.json"
+      - "**.css"
+      - "**.md"
+      - "**.html"
+      - "**.yml"
+      - "**.yaml"
+      - ".github/workflows/typescript.yml"
 
 permissions:
   contents: read

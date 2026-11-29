@@ -2,6 +2,12 @@ name: Swift
 
 on:
   push:
+    paths:
+      - "ios/**"
+      - "Package.swift"
+      - ".swift-format"
+      - "scripts/test-ios.sh"
+      - ".github/workflows/swift.yml"
 
 permissions:
   contents: read

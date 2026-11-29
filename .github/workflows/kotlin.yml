@@ -2,6 +2,14 @@ name: Kotlin
 
 on:
   push:
+    paths:
+      - "android/**"
+      - "src/codegen/**"
+      - "scripts/copy-codegen-spec.js"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.build.json"
+      - ".github/workflows/kotlin.yml"
 
 permissions:
   contents: read
