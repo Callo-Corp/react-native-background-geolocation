@@ -6,6 +6,7 @@ import XCTest
 final class FakeLocationManager: CLLocationManager {
   var fakeAuthorizationStatus: CLAuthorizationStatus = .notDetermined
   var fakeAllowsBackgroundLocationUpdates = false
+  var fakeLocation: CLLocation?
   var requestWhenInUseAuthorizationCount = 0
   var requestLocationCount = 0
   var startUpdatingLocationCount = 0
@@ -13,6 +14,10 @@ final class FakeLocationManager: CLLocationManager {
 
   override var authorizationStatus: CLAuthorizationStatus {
     return fakeAuthorizationStatus
+  }
+
+  override var location: CLLocation? {
+    return fakeLocation
   }
 
   override var allowsBackgroundLocationUpdates: Bool {
@@ -72,7 +77,8 @@ final class BackgroundGeolocationTests: XCTestCase {
     verticalAccuracy: CLLocationAccuracy = 3,
     course: CLLocationDirection = 90,
     speed: CLLocationSpeed = 12.5,
-    simulated: Bool = false
+    simulated: Bool = false,
+    timestamp: Date = Date(timeIntervalSince1970: 1_764_400_000)
   ) -> CLLocation {
     return CLLocation(
       coordinate: CLLocationCoordinate2D(latitude: -23.55, longitude: -46.63),
@@ -83,7 +89,7 @@ final class BackgroundGeolocationTests: XCTestCase {
       courseAccuracy: 1,
       speed: speed,
       speedAccuracy: 1,
-      timestamp: Date(timeIntervalSince1970: 1_764_400_000),
+      timestamp: timestamp,
       sourceInfo: CLLocationSourceInformation(softwareSimulationState: simulated, andExternalAccessoryState: false)
     )
   }
@@ -201,11 +207,39 @@ final class BackgroundGeolocationTests: XCTestCase {
     locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
     let backgroundGeolocation = createBackgroundGeolocation()
 
-    var rejectionCode: String?
-    backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 0, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+    var rejectionCodes: [String] = []
 
-    XCTAssertEqual(rejectionCode, BackgroundGeolocation.errorInvalidArgument)
+    for timeoutMs in [0, Double.nan, Double.infinity] {
+      backgroundGeolocation.getCurrentPosition(
+        timeoutMs: timeoutMs,
+        enableHighAccuracy: true,
+        maximumAgeMs: 0,
+        resolve: { _ in },
+        reject: { code, _ in rejectionCodes.append(code) }
+      )
+    }
+
+    XCTAssertEqual(rejectionCodes, Array(repeating: BackgroundGeolocation.errorInvalidArgument, count: 3))
+    XCTAssertEqual(locationManager.requestLocationCount, 0)
+  }
+
+  func testRejectsCurrentPositionWithInvalidMaximumAge() {
+    locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
+    let backgroundGeolocation = createBackgroundGeolocation()
+
+    var rejectionCodes: [String] = []
+
+    for maximumAgeMs in [-1, Double.nan] {
+      backgroundGeolocation.getCurrentPosition(
+        timeoutMs: 1000,
+        enableHighAccuracy: true,
+        maximumAgeMs: maximumAgeMs,
+        resolve: { _ in },
+        reject: { code, _ in rejectionCodes.append(code) }
+      )
+    }
+
+    XCTAssertEqual(rejectionCodes, Array(repeating: BackgroundGeolocation.errorInvalidArgument, count: 2))
     XCTAssertEqual(locationManager.requestLocationCount, 0)
   }
 
@@ -215,7 +249,12 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     var rejectionCode: String?
     backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 1000, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { code, _ in rejectionCode = code }
+    )
 
     XCTAssertEqual(rejectionCode, BackgroundGeolocation.errorPermissionDenied)
     XCTAssertEqual(locationManager.requestLocationCount, 0)
@@ -228,6 +267,8 @@ final class BackgroundGeolocationTests: XCTestCase {
     var resolvedLocation: [String: Any]?
     backgroundGeolocation.getCurrentPosition(
       timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
       resolve: { resolvedLocation = $0 },
       reject: { _, _ in XCTFail("current position should not be rejected") }
     )
@@ -239,6 +280,67 @@ final class BackgroundGeolocationTests: XCTestCase {
     XCTAssertTrue(emittedLocations.isEmpty)
   }
 
+  func testResolvesCurrentPositionWithACachedLocationWithinTheMaximumAge() {
+    locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
+    locationManager.fakeLocation = createLocation(timestamp: Date(timeIntervalSinceNow: -5))
+    let backgroundGeolocation = createBackgroundGeolocation()
+
+    var resolvedLocation: [String: Any]?
+    backgroundGeolocation.getCurrentPosition(
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 10000,
+      resolve: { resolvedLocation = $0 },
+      reject: { _, _ in XCTFail("current position should not be rejected") }
+    )
+
+    XCTAssertEqual(resolvedLocation?["longitude"] as? Double, -46.63)
+    XCTAssertEqual(locationManager.requestLocationCount, 0)
+  }
+
+  func testRequestsANewLocationWhenTheCachedLocationIsOlderThanTheMaximumAge() {
+    locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
+    locationManager.fakeLocation = createLocation(timestamp: Date(timeIntervalSinceNow: -20))
+    let backgroundGeolocation = createBackgroundGeolocation()
+
+    var resolvedLocation: [String: Any]?
+    backgroundGeolocation.getCurrentPosition(
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 10000,
+      resolve: { resolvedLocation = $0 },
+      reject: { _, _ in XCTFail("current position should not be rejected") }
+    )
+
+    XCTAssertNil(resolvedLocation)
+    XCTAssertEqual(locationManager.requestLocationCount, 1)
+  }
+
+  func testRequestsTheAccuracyAskedForTheCurrentPosition() {
+    locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
+    let backgroundGeolocation = createBackgroundGeolocation()
+
+    backgroundGeolocation.getCurrentPosition(
+      timeoutMs: 1000,
+      enableHighAccuracy: false,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { _, _ in }
+    )
+
+    XCTAssertEqual(locationManager.desiredAccuracy, kCLLocationAccuracyHundredMeters)
+
+    backgroundGeolocation.getCurrentPosition(
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { _, _ in }
+    )
+
+    XCTAssertEqual(locationManager.desiredAccuracy, kCLLocationAccuracyBest)
+  }
+
   func testRejectsCurrentPositionWhenNoLocationArrivesBeforeTheTimeout() {
     locationManager.fakeAuthorizationStatus = .authorizedWhenInUse
     let backgroundGeolocation = createBackgroundGeolocation()
@@ -247,6 +349,8 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     backgroundGeolocation.getCurrentPosition(
       timeoutMs: 10,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
       resolve: { _ in XCTFail("current position should not be resolved") },
       reject: { code, _ in
         XCTAssertEqual(code, BackgroundGeolocation.errorTimeout)
@@ -265,7 +369,12 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     var rejectionCode: String?
     backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 1000, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { code, _ in rejectionCode = code }
+    )
 
     backgroundGeolocation.locationManager(locationManager, didFailWithError: CLError(.locationUnknown))
 
@@ -278,7 +387,12 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     var rejectionCode: String?
     backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 1000, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { code, _ in rejectionCode = code }
+    )
 
     backgroundGeolocation.locationManager(locationManager, didFailWithError: CLError(.denied))
 
@@ -293,7 +407,12 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     var rejectionCode: String?
     backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 1000, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { code, _ in rejectionCode = code }
+    )
 
     backgroundGeolocation.locationManager(locationManager, didFailWithError: CLError(.locationUnknown))
 
@@ -403,7 +522,12 @@ final class BackgroundGeolocationTests: XCTestCase {
 
     var rejectionCode: String?
     backgroundGeolocation.getCurrentPosition(
-      timeoutMs: 1000, resolve: { _ in }, reject: { code, _ in rejectionCode = code })
+      timeoutMs: 1000,
+      enableHighAccuracy: true,
+      maximumAgeMs: 0,
+      resolve: { _ in },
+      reject: { code, _ in rejectionCode = code }
+    )
 
     backgroundGeolocation.invalidate()
 

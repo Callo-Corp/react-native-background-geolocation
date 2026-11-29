@@ -20,6 +20,12 @@ export type ProviderState = {
   status: AuthorizationStatus;
 };
 
+export type PositionOptions = {
+  timeout: number;
+  enableHighAccuracy: boolean;
+  maximumAge: number;
+};
+
 export type TrackingNotification = {
   channelName: string;
   title: string;
@@ -35,7 +41,7 @@ export type TrackingOptions = {
 export interface Spec extends TurboModule {
   requestPermission(): Promise<AuthorizationStatus>;
   getProviderState(): Promise<ProviderState>;
-  getCurrentPosition(timeoutMs: number): Promise<Location>;
+  getCurrentPosition(options: PositionOptions): Promise<Location>;
   start(options: TrackingOptions): Promise<void>;
   stop(): Promise<void>;
 

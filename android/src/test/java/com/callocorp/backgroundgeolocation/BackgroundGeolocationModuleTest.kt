@@ -7,6 +7,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.modules.core.PermissionAwareActivity
@@ -62,6 +63,23 @@ class BackgroundGeolocationModuleTest {
     "notification",
     JavaOnlyMap.of("channelName", "Location", "title", "You are online", "text", "Sharing your location")
   )
+
+  private fun createPositionOptions(
+    timeout: Double = 1000.0,
+    enableHighAccuracy: Boolean = true,
+    maximumAge: Double = 0.0
+  ) = JavaOnlyMap.of("timeout", timeout, "enableHighAccuracy", enableHighAccuracy, "maximumAge", maximumAge)
+
+  private fun createFusedLocation(): Location {
+    val location = Location(LocationManager.FUSED_PROVIDER)
+    location.latitude = -23.55
+    location.longitude = -46.63
+    location.accuracy = 4.5f
+    location.time = 1764400000000
+    location.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+
+    return location
+  }
 
   @Before
   @Suppress("DEPRECATION")
@@ -181,19 +199,43 @@ class BackgroundGeolocationModuleTest {
   }
 
   @Test
-  fun rejectsCurrentPositionWithInvalidTimeout() {
+  fun rejectsCurrentPositionWithMissingOptions() {
     shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
     val promise = TestPromise()
-    module.getCurrentPosition(0.0, promise)
+    module.getCurrentPosition(JavaOnlyMap.of("timeout", 1000.0), promise)
 
     assertEquals(BackgroundGeolocationModule.E_INVALID_ARGUMENT, promise.rejectionCode)
   }
 
   @Test
+  fun rejectsCurrentPositionWithInvalidTimeout() {
+    shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    for (timeout in listOf(0.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+      val promise = TestPromise()
+      module.getCurrentPosition(createPositionOptions(timeout = timeout), promise)
+
+      assertEquals(BackgroundGeolocationModule.E_INVALID_ARGUMENT, promise.rejectionCode)
+    }
+  }
+
+  @Test
+  fun rejectsCurrentPositionWithInvalidMaximumAge() {
+    shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    for (maximumAge in listOf(-1.0, Double.NaN)) {
+      val promise = TestPromise()
+      module.getCurrentPosition(createPositionOptions(maximumAge = maximumAge), promise)
+
+      assertEquals(BackgroundGeolocationModule.E_INVALID_ARGUMENT, promise.rejectionCode)
+    }
+  }
+
+  @Test
   fun rejectsCurrentPositionWithoutPermission() {
     val promise = TestPromise()
-    module.getCurrentPosition(1000.0, promise)
+    module.getCurrentPosition(createPositionOptions(), promise)
 
     assertEquals(BackgroundGeolocationModule.E_PERMISSION_DENIED, promise.rejectionCode)
   }
@@ -204,7 +246,7 @@ class BackgroundGeolocationModuleTest {
     shadowOf(locationManager).setLocationEnabled(false)
 
     val promise = TestPromise()
-    module.getCurrentPosition(1000.0, promise)
+    module.getCurrentPosition(createPositionOptions(), promise)
 
     assertEquals(BackgroundGeolocationModule.E_LOCATION_DISABLED, promise.rejectionCode)
   }
@@ -214,11 +256,26 @@ class BackgroundGeolocationModuleTest {
     shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
     val promise = TestPromise()
-    module.getCurrentPosition(1000.0, promise)
+    module.getCurrentPosition(createPositionOptions(), promise)
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
 
     assertEquals(BackgroundGeolocationModule.E_TIMEOUT, promise.rejectionCode)
     assertFalse(promise.resolved)
+  }
+
+  @Test
+  fun ignoresACachedLocationOlderThanTheMaximumAge() {
+    shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+    shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
+    shadowOf(locationManager).simulateLocation(createFusedLocation())
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+
+    val promise = TestPromise()
+    module.getCurrentPosition(createPositionOptions(maximumAge = 10000.0), promise)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+    assertFalse(promise.resolved)
+    assertEquals(BackgroundGeolocationModule.E_TIMEOUT, promise.rejectionCode)
   }
 
   @Test
@@ -309,15 +366,23 @@ class BackgroundGeolocationModuleTest {
   fun selectsTheFusedProviderWhenAvailable() {
     shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
 
-    assertEquals(LocationManager.FUSED_PROVIDER, selectLocationProvider(locationManager))
+    assertEquals(LocationManager.FUSED_PROVIDER, selectLocationProvider(locationManager, preferGps = false))
   }
 
   @Test
   @Config(sdk = [28])
-  fun selectsGpsBeforeAndroidTwelve() {
+  fun selectsGpsBeforeAndroidTwelveWhenPreferred() {
     shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
 
-    assertEquals(LocationManager.GPS_PROVIDER, selectLocationProvider(locationManager))
+    assertEquals(LocationManager.GPS_PROVIDER, selectLocationProvider(locationManager, preferGps = true))
+  }
+
+  @Test
+  @Config(sdk = [28])
+  fun selectsNetworkBeforeAndroidTwelveWhenGpsIsNotPreferred() {
+    shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+
+    assertEquals(LocationManager.NETWORK_PROVIDER, selectLocationProvider(locationManager, preferGps = false))
   }
 
   @Test
@@ -325,6 +390,6 @@ class BackgroundGeolocationModuleTest {
   fun selectsNetworkWhenGpsIsDisabledBeforeAndroidTwelve() {
     shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, false)
 
-    assertEquals(LocationManager.NETWORK_PROVIDER, selectLocationProvider(locationManager))
+    assertEquals(LocationManager.NETWORK_PROVIDER, selectLocationProvider(locationManager, preferGps = true))
   }
 }

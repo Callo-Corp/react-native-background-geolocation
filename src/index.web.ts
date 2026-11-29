@@ -3,6 +3,7 @@ import type { BackgroundGeolocation, Location } from "./types";
 export type * from "./types";
 
 const DEFAULT_CURRENT_POSITION_TIMEOUT_MS = 30000;
+const DEFAULT_CURRENT_POSITION_MAXIMUM_AGE_MS = 0;
 
 const locationListeners = new Set<(location: Location) => void>();
 
@@ -38,7 +39,7 @@ const backgroundGeolocation: BackgroundGeolocation = {
     return { enabled: true, status: "whenInUse" };
   },
 
-  getCurrentPosition: (timeoutMs = DEFAULT_CURRENT_POSITION_TIMEOUT_MS) =>
+  getCurrentPosition: (options = {}) =>
     new Promise((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
         position => {
@@ -47,7 +48,12 @@ const backgroundGeolocation: BackgroundGeolocation = {
         error => {
           reject(new Error(error.message));
         },
-        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 },
+        {
+          enableHighAccuracy: options.enableHighAccuracy ?? true,
+          timeout: options.timeout ?? DEFAULT_CURRENT_POSITION_TIMEOUT_MS,
+          maximumAge:
+            options.maximumAge ?? DEFAULT_CURRENT_POSITION_MAXIMUM_AGE_MS,
+        },
       );
     }),
 

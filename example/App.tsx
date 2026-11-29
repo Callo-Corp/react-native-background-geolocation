@@ -139,6 +139,18 @@ function AppContent() {
           }
         />
         <Button
+          title="Cached current position"
+          onPress={() =>
+            runAction('getCurrentPosition', () =>
+              BackgroundGeolocation.getCurrentPosition({
+                timeout: 15000,
+                enableHighAccuracy: true,
+                maximumAge: 10000,
+              }),
+            )
+          }
+        />
+        <Button
           title="Start tracking"
           onPress={() => runAction('start', startTracking)}
         />

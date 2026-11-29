@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
 import androidx.core.location.LocationManagerCompat
@@ -113,9 +114,25 @@ class BackgroundGeolocationModule(reactContext: ReactApplicationContext) :
   }
 
   @SuppressLint("MissingPermission")
-  override fun getCurrentPosition(timeoutMs: Double, promise: Promise) {
-    if (timeoutMs < 1) {
-      promise.reject(E_INVALID_ARGUMENT, "timeoutMs must be at least 1")
+  override fun getCurrentPosition(options: ReadableMap, promise: Promise) {
+    if (!options.hasKey("timeout") || !options.hasKey("enableHighAccuracy") || !options.hasKey("maximumAge")) {
+      promise.reject(E_INVALID_ARGUMENT, "timeout, enableHighAccuracy and maximumAge are required")
+
+      return
+    }
+
+    val timeoutMs = options.getDouble("timeout")
+    val enableHighAccuracy = options.getBoolean("enableHighAccuracy")
+    val maximumAgeMs = options.getDouble("maximumAge")
+
+    if (!timeoutMs.isFinite() || timeoutMs < 1) {
+      promise.reject(E_INVALID_ARGUMENT, "timeout must be a finite number of at least 1")
+
+      return
+    }
+
+    if (maximumAgeMs.isNaN() || maximumAgeMs < 0) {
+      promise.reject(E_INVALID_ARGUMENT, "maximumAge must not be negative")
 
       return
     }
@@ -132,6 +149,12 @@ class BackgroundGeolocationModule(reactContext: ReactApplicationContext) :
       return
     }
 
+    val fineLocationGranted = ContextCompat.checkSelfPermission(
+      reactApplicationContext,
+      Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+
+    val provider = selectLocationProvider(locationManager, enableHighAccuracy && fineLocationGranted)
     val cancellationSignal = CancellationSignal()
     var settled = false
 
@@ -163,24 +186,46 @@ class BackgroundGeolocationModule(reactContext: ReactApplicationContext) :
     }
 
     mainHandler.post {
-      mainHandler.postDelayed(timeout, timeoutMs.toLong())
+      try {
+        val lastKnownLocation = locationManager.getLastKnownLocation(provider)
 
-      val provider = selectLocationProvider(locationManager)
-      val executor = ContextCompat.getMainExecutor(reactApplicationContext)
+        if (lastKnownLocation != null && locationAgeMs(lastKnownLocation) <= maximumAgeMs) {
+          settleCurrentPosition(lastKnownLocation)
 
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val locationRequest = LocationRequest.Builder(0)
-          .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
-          .setDurationMillis(timeoutMs.toLong())
-          .build()
-
-        locationManager.getCurrentLocation(provider, locationRequest, cancellationSignal, executor) { location ->
-          settleCurrentPosition(location)
+          return@post
         }
-      } else {
-        LocationManagerCompat.getCurrentLocation(locationManager, provider, cancellationSignal, executor) { location ->
-          settleCurrentPosition(location)
+
+        mainHandler.postDelayed(timeout, timeoutMs.toLong())
+
+        val executor = ContextCompat.getMainExecutor(reactApplicationContext)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          val quality = if (enableHighAccuracy) {
+            LocationRequest.QUALITY_HIGH_ACCURACY
+          } else {
+            LocationRequest.QUALITY_BALANCED_POWER_ACCURACY
+          }
+
+          val locationRequest = LocationRequest.Builder(0)
+            .setQuality(quality)
+            .setDurationMillis(timeoutMs.toLong())
+            .build()
+
+          locationManager.getCurrentLocation(provider, locationRequest, cancellationSignal, executor) { location ->
+            settleCurrentPosition(location)
+          }
+        } else {
+          LocationManagerCompat.getCurrentLocation(
+            locationManager,
+            provider,
+            cancellationSignal,
+            executor
+          ) { location ->
+            settleCurrentPosition(location)
+          }
         }
+      } catch (exception: IllegalArgumentException) {
+        settleCurrentPosition(null)
       }
     }
   }
@@ -276,17 +321,20 @@ internal fun authorizationStatus(context: Context): String {
   return "whenInUse"
 }
 
-internal fun selectLocationProvider(locationManager: LocationManager): String {
+internal fun selectLocationProvider(locationManager: LocationManager, preferGps: Boolean): String {
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && locationManager.hasProvider(LocationManager.FUSED_PROVIDER)) {
     return LocationManager.FUSED_PROVIDER
   }
 
-  if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+  if (preferGps && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
     return LocationManager.GPS_PROVIDER
   }
 
   return LocationManager.NETWORK_PROVIDER
 }
+
+internal fun locationAgeMs(location: Location): Long =
+  SystemClock.elapsedRealtime() - LocationCompat.getElapsedRealtimeMillis(location)
 
 internal fun writeLocation(location: Location, map: WritableMap): WritableMap {
   map.putDouble("latitude", location.latitude)

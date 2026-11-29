@@ -14,6 +14,12 @@ export type {
   TrackingNotification,
 };
 
+export type CurrentPositionOptions = {
+  timeout?: number;
+  enableHighAccuracy?: boolean;
+  maximumAge?: number;
+};
+
 export type StartOptions = {
   intervalMs?: number;
   distanceFilterMeters?: number;
@@ -23,7 +29,7 @@ export type StartOptions = {
 export type BackgroundGeolocation = {
   requestPermission(): Promise<AuthorizationStatus>;
   getProviderState(): Promise<ProviderState>;
-  getCurrentPosition(timeoutMs?: number): Promise<Location>;
+  getCurrentPosition(options?: CurrentPositionOptions): Promise<Location>;
   start(options: StartOptions): Promise<void>;
   stop(): Promise<void>;
   onLocation(listener: (location: Location) => void): EventSubscription;

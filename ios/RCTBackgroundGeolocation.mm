@@ -57,10 +57,12 @@
   }];
 }
 
-- (void)getCurrentPosition:(double)timeoutMs
+- (void)getCurrentPosition:(JS::NativeBackgroundGeolocation::PositionOptions &)options
                    resolve:(RCTPromiseResolveBlock)resolve
                     reject:(RCTPromiseRejectBlock)reject {
-  [_backgroundGeolocation getCurrentPositionWithTimeoutMs:timeoutMs
+  [_backgroundGeolocation getCurrentPositionWithTimeoutMs:options.timeout()
+      enableHighAccuracy:options.enableHighAccuracy()
+      maximumAgeMs:options.maximumAge()
       resolve:^(NSDictionary<NSString *, id> *location) {
         resolve(location);
       }

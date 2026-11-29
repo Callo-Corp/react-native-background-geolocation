@@ -72,16 +72,20 @@ describe("index.web.ts", () => {
     });
 
     await expect(
-      BackgroundGeolocation.getCurrentPosition(1000),
+      BackgroundGeolocation.getCurrentPosition({
+        timeout: 15000,
+        enableHighAccuracy: false,
+        maximumAge: 10000,
+      }),
     ).resolves.toEqual(location);
     expect(geolocation.getCurrentPosition).toHaveBeenCalledWith(
       expect.any(Function),
       expect.any(Function),
-      { enableHighAccuracy: true, timeout: 1000, maximumAge: 0 },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 10000 },
     );
   });
 
-  it("should use a 30 second default timeout for the current position", async () => {
+  it("should request a fresh high accuracy position within 30 seconds by default", async () => {
     geolocation.getCurrentPosition.mockImplementationOnce(onSuccess => {
       onSuccess(position);
     });

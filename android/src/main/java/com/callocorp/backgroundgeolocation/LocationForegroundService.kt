@@ -117,7 +117,7 @@ class LocationForegroundService : Service() {
     LocationManagerCompat.removeUpdates(locationManager, locationListener)
     LocationManagerCompat.requestLocationUpdates(
       locationManager,
-      selectLocationProvider(locationManager),
+      selectLocationProvider(locationManager, preferGps = true),
       request,
       ContextCompat.getMainExecutor(this),
       locationListener

@@ -85,20 +85,36 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  @objc(getCurrentPositionWithTimeoutMs:resolve:reject:)
+  @objc(getCurrentPositionWithTimeoutMs:enableHighAccuracy:maximumAgeMs:resolve:reject:)
   public func getCurrentPosition(
     timeoutMs: Double,
+    enableHighAccuracy: Bool,
+    maximumAgeMs: Double,
     resolve: @escaping ([String: Any]) -> Void,
     reject: @escaping (String, String) -> Void
   ) {
-    if timeoutMs < 1 {
-      reject(Self.errorInvalidArgument, "timeoutMs must be at least 1")
+    if !timeoutMs.isFinite || timeoutMs < 1 {
+      reject(Self.errorInvalidArgument, "timeout must be a finite number of at least 1")
+
+      return
+    }
+
+    if maximumAgeMs.isNaN || maximumAgeMs < 0 {
+      reject(Self.errorInvalidArgument, "maximumAge must not be negative")
 
       return
     }
 
     if !isAuthorized() {
       reject(Self.errorPermissionDenied, "Location permission is not granted")
+
+      return
+    }
+
+    let cachedLocation = locationManager.location
+
+    if let cachedLocation, -cachedLocation.timestamp.timeIntervalSinceNow * 1000 <= maximumAgeMs {
+      resolve(Self.locationPayload(cachedLocation))
 
       return
     }
@@ -118,7 +134,7 @@ public final class BackgroundGeolocation: NSObject, CLLocationManagerDelegate {
     DispatchQueue.main.asyncAfter(deadline: .now() + timeoutMs / 1000, execute: timeout)
 
     if !tracking {
-      locationManager.desiredAccuracy = kCLLocationAccuracyBest
+      locationManager.desiredAccuracy = enableHighAccuracy ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
     }
 
     locationManager.requestLocation()

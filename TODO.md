@@ -2,19 +2,19 @@
 
 ## Improve the API for foreground location requests
 
-- [ ] Support apps that only need single foreground location requests.
-- [ ] Adapt `getCurrentPosition` on both Android and iOS to accept timeout,
+- [x] Support apps that only need single foreground location requests.
+- [x] Adapt `getCurrentPosition` on both Android and iOS to accept timeout,
       accuracy, and maximum cached location age options, supporting configurations
       such as:
       `{ timeout: 15000, enableHighAccuracy: true, maximumAge: 10000 }`.
-- [ ] Keep single location requests independent of `start()`, without starting
+- [x] Keep single location requests independent of `start()`, without starting
       a tracking service, displaying a notification, or requiring background
       location access.
-- [ ] Document the Promise-based API in the README, including how to read
+- [x] Document the Promise-based API in the README, including how to read
       `latitude` and `longitude` directly from the returned object, handle errors,
       and explicitly call `requestPermission()` to obtain foreground access on
       Android and iOS.
-- [ ] Validate the options and single location requests on Android and iOS,
+- [x] Validate the options and single location requests on Android and iOS,
       including denied access, unavailable location, and timeout handling.
 
 ## Move platform configuration to consuming apps

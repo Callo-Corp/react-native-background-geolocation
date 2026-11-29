@@ -207,6 +207,17 @@ async function testTracking() {
     );
   }
 
+  const cachedPositionEvent = await waitForEvent(
+    "cached position is resolved",
+    event => event.name === "cachedPosition",
+    EVENT_TIMEOUT_MS,
+  );
+
+  assert(
+    isNear(cachedPositionEvent.payload, SAO_PAULO),
+    "cached position is not the simulated location",
+  );
+
   await waitForEvent(
     "tracking is started",
     event => event.name === "started",

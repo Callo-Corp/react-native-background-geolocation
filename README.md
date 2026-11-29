@@ -46,6 +46,52 @@ missing.
 
 ## Usage
 
+### Single location requests
+
+`getCurrentPosition` resolves one `Location` and is independent of `start()`: it
+does not start the tracking service, does not show a notification and only
+needs foreground location access. Apps that never track in the background can
+use it on its own.
+
+It does not ask for access by itself. Call `requestPermission()` first, which
+shows the foreground prompt on Android (`ACCESS_FINE_LOCATION` and
+`ACCESS_COARSE_LOCATION`) and on iOS (when in use), and resolves the resulting
+`AuthorizationStatus`:
+
+```ts
+import BackgroundGeolocation from "@callo-corp/react-native-background-geolocation";
+
+const status = await BackgroundGeolocation.requestPermission();
+
+if (status === "whenInUse" || status === "always") {
+  try {
+    const { latitude, longitude } =
+      await BackgroundGeolocation.getCurrentPosition({
+        timeout: 15000,
+        enableHighAccuracy: true,
+        maximumAge: 10000,
+      });
+
+    console.log(latitude, longitude);
+  } catch (error) {
+    console.log((error as { code?: string }).code);
+  }
+}
+```
+
+| Option               | Default | Description                                                                                                       |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `timeout`            | `30000` | Milliseconds to wait for a position before rejecting with `E_TIMEOUT`. Must be finite and at least `1`.           |
+| `enableHighAccuracy` | `true`  | `true` asks for the most precise position. `false` accepts a less precise one that is faster and uses less power. |
+| `maximumAge`         | `0`     | Milliseconds a cached position may be old to be returned right away. `0` always asks for a new position.          |
+
+The returned promise rejects with one of the [error codes](#error-codes).
+Without access it rejects with `E_PERMISSION_DENIED` instead of prompting. When
+the user grants only approximate location, the position is approximate whatever
+`enableHighAccuracy` says.
+
+### Background tracking
+
 ```ts
 import BackgroundGeolocation from "@callo-corp/react-native-background-geolocation";
 
@@ -71,15 +117,15 @@ if (status === "whenInUse" || status === "always") {
 
 ## API
 
-| Method                                  | Description                                                                                     |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `requestPermission()`                   | Asks for foreground location access and resolves the `AuthorizationStatus`.                     |
-| `getProviderState()`                    | Resolves `{ enabled, status }`: whether location services are on and the current authorization. |
-| `getCurrentPosition(timeoutMs = 30000)` | Resolves a single high-accuracy `Location`.                                                     |
-| `start(options)`                        | Starts tracking. `intervalMs` defaults to `1000` and `distanceFilterMeters` to `0`.             |
-| `stop()`                                | Stops tracking.                                                                                 |
-| `onLocation(listener)`                  | Receives every tracked `Location`. Returns an `EventSubscription`.                              |
-| `onProviderChange(listener)`            | Receives `ProviderState` when location services or authorization change.                        |
+| Method                        | Description                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `requestPermission()`         | Asks for foreground location access and resolves the `AuthorizationStatus`.                                     |
+| `getProviderState()`          | Resolves `{ enabled, status }`: whether location services are on and the current authorization.                 |
+| `getCurrentPosition(options)` | Resolves a single `Location`. `options` is optional, see [single location requests](#single-location-requests). |
+| `start(options)`              | Starts tracking. `intervalMs` defaults to `1000` and `distanceFilterMeters` to `0`.                             |
+| `stop()`                      | Stops tracking.                                                                                                 |
+| `onLocation(listener)`        | Receives every tracked `Location`. Returns an `EventSubscription`.                                              |
+| `onProviderChange(listener)`  | Receives `ProviderState` when location services or authorization change.                                        |
 
 `AuthorizationStatus` is `"notDetermined" | "restricted" | "denied" | "whenInUse" | "always"`.
 Android has no undetermined state, so it reports `"denied"` until access is granted.
@@ -97,7 +143,7 @@ Core Location delivers them, filtered by `distanceFilterMeters`.
 
 | Code                     | Meaning                                                                                                            |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `E_INVALID_ARGUMENT`     | A timeout, interval, distance filter or notification field is invalid.                                             |
+| `E_INVALID_ARGUMENT`     | A timeout, maximum age, interval, distance filter or notification field is invalid.                                |
 | `E_NO_ACTIVITY`          | Android: permission was requested without a foreground activity.                                                   |
 | `E_PERMISSION_DENIED`    | Location access is not granted.                                                                                    |
 | `E_LOCATION_DISABLED`    | Android: location services are turned off.                                                                         |
@@ -119,7 +165,8 @@ foregrounded, even though the request is sent. Clients built on
 
 `index.web.ts` implements the same API with `navigator.geolocation`, so apps
 that render on the web for previews keep working. Locations are never mocked
-there and tracking uses `watchPosition`.
+there, `getCurrentPosition` passes its options to the browser and tracking uses
+`watchPosition`.
 
 ## Contributing
 

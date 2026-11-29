@@ -55,7 +55,15 @@ async function runEndToEndTest() {
   report("providerState", await BackgroundGeolocation.getProviderState());
   report(
     "currentPosition",
-    await BackgroundGeolocation.getCurrentPosition(60000),
+    await BackgroundGeolocation.getCurrentPosition({ timeout: 60000 }),
+  );
+  report(
+    "cachedPosition",
+    await BackgroundGeolocation.getCurrentPosition({
+      timeout: 60000,
+      enableHighAccuracy: false,
+      maximumAge: 60000,
+    }),
   );
 
   await BackgroundGeolocation.start({

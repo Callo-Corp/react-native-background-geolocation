@@ -52,21 +52,45 @@ describe("index.ts", () => {
     });
   });
 
-  it("should request the current position with a 30 second default timeout", async () => {
+  it("should request a fresh high accuracy position within 30 seconds by default", async () => {
     nativeModule.getCurrentPosition.mockResolvedValueOnce(location);
 
     await expect(BackgroundGeolocation.getCurrentPosition()).resolves.toEqual(
       location,
     );
-    expect(nativeModule.getCurrentPosition).toHaveBeenCalledWith(30000);
+    expect(nativeModule.getCurrentPosition).toHaveBeenCalledWith({
+      timeout: 30000,
+      enableHighAccuracy: true,
+      maximumAge: 0,
+    });
   });
 
-  it("should request the current position with a custom timeout", async () => {
+  it("should request the current position with custom options", async () => {
     nativeModule.getCurrentPosition.mockResolvedValueOnce(location);
 
-    await BackgroundGeolocation.getCurrentPosition(5000);
+    await BackgroundGeolocation.getCurrentPosition({
+      timeout: 15000,
+      enableHighAccuracy: false,
+      maximumAge: 10000,
+    });
 
-    expect(nativeModule.getCurrentPosition).toHaveBeenCalledWith(5000);
+    expect(nativeModule.getCurrentPosition).toHaveBeenCalledWith({
+      timeout: 15000,
+      enableHighAccuracy: false,
+      maximumAge: 10000,
+    });
+  });
+
+  it("should fill the omitted current position options with the defaults", async () => {
+    nativeModule.getCurrentPosition.mockResolvedValueOnce(location);
+
+    await BackgroundGeolocation.getCurrentPosition({ maximumAge: 10000 });
+
+    expect(nativeModule.getCurrentPosition).toHaveBeenCalledWith({
+      timeout: 30000,
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+    });
   });
 
   it("should propagate native current position failures", async () => {
