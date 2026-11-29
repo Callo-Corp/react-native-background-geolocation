@@ -1,8 +1,8 @@
 {
   "name": "@callo-corp/react-native-background-geolocation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
-  "description": "Native background geolocation for React Native. TurboModule written in Kotlin (Android) and Swift (iOS) \u2014 zero third-party native dependencies, no license key.",
+  "description": "Native background geolocation for React Native. TurboModule written in Kotlin (Android) and Swift (iOS) — zero third-party native dependencies, no license key.",
   "type": "commonjs",
   "main": "./dist/index.js",
   "react-native": "./dist/index.js",
