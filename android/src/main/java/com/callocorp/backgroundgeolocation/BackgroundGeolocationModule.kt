@@ -239,13 +239,30 @@ class BackgroundGeolocationModule(reactContext: ReactApplicationContext) :
       return
     }
 
+    val intent = trackingOptions.writeTo(Intent(reactApplicationContext, LocationForegroundService::class.java))
+
+    val serviceDeclared = reactApplicationContext.packageManager.resolveService(intent, 0) != null
+    val foregroundServiceDeclared = Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
+      ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.FOREGROUND_SERVICE) ==
+      PackageManager.PERMISSION_GRANTED
+    val foregroundServiceLocationDeclared = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+      ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.FOREGROUND_SERVICE_LOCATION) ==
+      PackageManager.PERMISSION_GRANTED
+
+    if (!serviceDeclared || !foregroundServiceDeclared || !foregroundServiceLocationDeclared) {
+      promise.reject(
+        E_START_FAILED,
+        "AndroidManifest.xml must declare FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION and LocationForegroundService"
+      )
+
+      return
+    }
+
     if (!hasLocationPermission(reactApplicationContext)) {
       promise.reject(E_PERMISSION_DENIED, "Location permission is not granted")
 
       return
     }
-
-    val intent = trackingOptions.writeTo(Intent(reactApplicationContext, LocationForegroundService::class.java))
 
     try {
       ContextCompat.startForegroundService(reactApplicationContext, intent)

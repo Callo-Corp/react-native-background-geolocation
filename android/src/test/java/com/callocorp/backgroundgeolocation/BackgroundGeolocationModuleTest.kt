@@ -3,6 +3,7 @@ package com.callocorp.backgroundgeolocation
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
@@ -79,6 +80,16 @@ class BackgroundGeolocationModuleTest {
     location.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
 
     return location
+  }
+
+  private fun declareTracking() {
+    shadowOf(application.packageManager).addServiceIfNotPresent(
+      ComponentName(application, LocationForegroundService::class.java)
+    )
+    shadowOf(application).grantPermissions(
+      Manifest.permission.FOREGROUND_SERVICE,
+      Manifest.permission.FOREGROUND_SERVICE_LOCATION
+    )
   }
 
   @Before
@@ -290,7 +301,55 @@ class BackgroundGeolocationModuleTest {
   }
 
   @Test
+  fun rejectsStartWhenTheServiceIsNotDeclared() {
+    shadowOf(application).grantPermissions(
+      Manifest.permission.ACCESS_FINE_LOCATION,
+      Manifest.permission.FOREGROUND_SERVICE,
+      Manifest.permission.FOREGROUND_SERVICE_LOCATION
+    )
+
+    val promise = TestPromise()
+    module.start(trackingOptions, promise)
+
+    assertEquals(BackgroundGeolocationModule.E_START_FAILED, promise.rejectionCode)
+    assertNull(shadowOf(application).nextStartedService)
+  }
+
+  @Test
+  fun rejectsStartWhenTheForegroundServicePermissionsAreNotDeclared() {
+    shadowOf(application.packageManager).addServiceIfNotPresent(
+      ComponentName(application, LocationForegroundService::class.java)
+    )
+    shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    val promise = TestPromise()
+    module.start(trackingOptions, promise)
+
+    assertEquals(BackgroundGeolocationModule.E_START_FAILED, promise.rejectionCode)
+    assertNull(shadowOf(application).nextStartedService)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun startsWithoutTheForegroundServiceLocationPermissionBeforeAndroidFourteen() {
+    shadowOf(application.packageManager).addServiceIfNotPresent(
+      ComponentName(application, LocationForegroundService::class.java)
+    )
+    shadowOf(application).grantPermissions(
+      Manifest.permission.ACCESS_FINE_LOCATION,
+      Manifest.permission.FOREGROUND_SERVICE
+    )
+
+    val promise = TestPromise()
+    module.start(trackingOptions, promise)
+
+    assertTrue(promise.resolved)
+  }
+
+  @Test
   fun rejectsStartWithoutPermission() {
+    declareTracking()
+
     val promise = TestPromise()
     module.start(trackingOptions, promise)
 
@@ -300,6 +359,7 @@ class BackgroundGeolocationModuleTest {
 
   @Test
   fun startsTheForegroundServiceWithTheTrackingOptions() {
+    declareTracking()
     shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
     val promise = TestPromise()

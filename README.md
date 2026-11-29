@@ -20,17 +20,72 @@ The module is autolinked on both platforms.
 
 ### Android
 
-The library manifest adds `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`,
-`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` and a `location` foreground
-service. Tracking runs inside that service, which shows an ongoing notification
-and stops when the app task is removed.
+Importing the library does not add anything to the app manifest. Each app must
+declare, in its own `android/app/src/main/AndroidManifest.xml`, what the features
+it uses need.
 
-On Android 13 and newer the app must request `POST_NOTIFICATIONS` itself for the
-tracking notification to be visible.
+Single location requests (`requestPermission` and `getCurrentPosition`) only
+need the location permissions:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+  <application>
+    <!-- ... -->
+  </application>
+</manifest>
+```
+
+Tracking (`start`) also needs the foreground service permissions and the
+service declaration:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <application>
+    <!-- ... -->
+    <service
+      android:name="com.callocorp.backgroundgeolocation.LocationForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="location"
+      android:stopWithTask="true" />
+  </application>
+</manifest>
+```
+
+Tracking runs inside that service, which shows an ongoing notification and stops
+when the app task is removed. `start` rejects with `E_START_FAILED` when the
+service, `FOREGROUND_SERVICE` or, on Android 14 and newer,
+`FOREGROUND_SERVICE_LOCATION` is not declared.
+
+Declaring a permission in the manifest does not grant it. `ACCESS_FINE_LOCATION`
+and `ACCESS_COARSE_LOCATION` are runtime permissions that the app requests with
+`requestPermission()`; it resolves `"denied"` when they are missing from the
+manifest. `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` are granted at
+install time once declared. On Android 13 and newer, `POST_NOTIFICATIONS` is a
+runtime permission too: the library never requests it, so an app that tracks
+must request it itself for the tracking notification to be visible.
 
 ### iOS
 
-Add the usage description and the `location` background mode to `Info.plist`:
+Importing the library does not add anything to `Info.plist` either. Each app
+must provide the entries for the features it uses.
+
+Single location requests only need the when in use usage description:
+
+```xml
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Explain why the app uses the location.</string>
+```
+
+Tracking also needs the `location` background mode:
 
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
@@ -41,8 +96,9 @@ Add the usage description and the `location` background mode to `Info.plist`:
 </array>
 ```
 
-`start` rejects with `E_START_FAILED` when the `location` background mode is
-missing.
+Neither `requestPermission` nor `getCurrentPosition` needs the background mode
+or background (always) authorization. `start` rejects with `E_START_FAILED` when
+the `location` background mode is missing.
 
 ## Usage
 
@@ -141,15 +197,15 @@ Core Location delivers them, filtered by `distanceFilterMeters`.
 
 ### Error codes
 
-| Code                     | Meaning                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `E_INVALID_ARGUMENT`     | A timeout, maximum age, interval, distance filter or notification field is invalid.                                |
-| `E_NO_ACTIVITY`          | Android: permission was requested without a foreground activity.                                                   |
-| `E_PERMISSION_DENIED`    | Location access is not granted.                                                                                    |
-| `E_LOCATION_DISABLED`    | Android: location services are turned off.                                                                         |
-| `E_LOCATION_UNAVAILABLE` | No position could be determined.                                                                                   |
-| `E_TIMEOUT`              | `getCurrentPosition` did not get a position in time.                                                               |
-| `E_START_FAILED`         | Tracking could not start: the app is in the background on Android, or `UIBackgroundModes` lacks `location` on iOS. |
+| Code                     | Meaning                                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E_INVALID_ARGUMENT`     | A timeout, maximum age, interval, distance filter or notification field is invalid.                                                                   |
+| `E_NO_ACTIVITY`          | Android: permission was requested without a foreground activity.                                                                                      |
+| `E_PERMISSION_DENIED`    | Location access is not granted.                                                                                                                       |
+| `E_LOCATION_DISABLED`    | Android: location services are turned off.                                                                                                            |
+| `E_LOCATION_UNAVAILABLE` | No position could be determined.                                                                                                                      |
+| `E_TIMEOUT`              | `getCurrentPosition` did not get a position in time.                                                                                                  |
+| `E_START_FAILED`         | Tracking could not start: the app is in the background or lacks the manifest declarations on Android, or `UIBackgroundModes` lacks `location` on iOS. |
 
 ### JavaScript in the background
 
