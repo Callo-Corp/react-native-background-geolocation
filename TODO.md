@@ -7,8 +7,6 @@
       accuracy, and maximum cached location age options, supporting configurations
       such as:
       `{ timeout: 15000, enableHighAccuracy: true, maximumAge: 10000 }`.
-- [ ] Preserve compatibility with `getCurrentPosition(timeoutMs)` and existing
-      tracking functionality.
 - [ ] Keep single location requests independent of `start()`, without starting
       a tracking service, displaying a notification, or requiring background
       location access.
