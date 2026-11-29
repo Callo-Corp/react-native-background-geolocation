@@ -9,12 +9,12 @@ const EVENTS_URL = "http://localhost:8099/events";
 const STOP_LATITUDE = -22.9068;
 const STOP_LONGITUDE = -43.1729;
 
-async function report(name: string, payload: unknown) {
-  await fetch(EVENTS_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, payload }),
-  });
+function report(name: string, payload: unknown) {
+  const request = new XMLHttpRequest();
+
+  request.open("POST", EVENTS_URL);
+  request.setRequestHeader("Content-Type", "application/json");
+  request.send(JSON.stringify({ name, payload }));
 }
 
 function isAtStopLocation(location: Location) {
@@ -27,35 +27,33 @@ function isAtStopLocation(location: Location) {
 async function runEndToEndTest() {
   let stopped = false;
 
-  BackgroundGeolocation.onProviderChange(async providerState => {
-    await report("providerChange", providerState);
+  BackgroundGeolocation.onProviderChange(providerState => {
+    report("providerChange", providerState);
   });
 
-  BackgroundGeolocation.onLocation(async location => {
-    await report("location", location);
+  BackgroundGeolocation.onLocation(location => {
+    report("location", location);
 
     if (stopped || !isAtStopLocation(location)) {
       return;
     }
 
     stopped = true;
+    report("stopping", null);
 
-    await report("stopping", null);
-
-    try {
-      await BackgroundGeolocation.stop();
-    } catch (error) {
-      await report("error", error instanceof Error ? error.message : error);
-
-      return;
-    }
-
-    await report("stopped", null);
+    BackgroundGeolocation.stop().then(
+      () => {
+        report("stopped", null);
+      },
+      error => {
+        report("error", error instanceof Error ? error.message : error);
+      },
+    );
   });
 
-  await report("permission", await BackgroundGeolocation.requestPermission());
-  await report("providerState", await BackgroundGeolocation.getProviderState());
-  await report(
+  report("permission", await BackgroundGeolocation.requestPermission());
+  report("providerState", await BackgroundGeolocation.getProviderState());
+  report(
     "currentPosition",
     await BackgroundGeolocation.getCurrentPosition(60000),
   );
@@ -67,13 +65,13 @@ async function runEndToEndTest() {
       text: "Tracking location",
     },
   });
-  await report("started", null);
+  report("started", null);
 }
 
 export default function App() {
   useEffect(() => {
-    runEndToEndTest().catch(async error => {
-      await report("error", error instanceof Error ? error.message : error);
+    runEndToEndTest().catch(error => {
+      report("error", error instanceof Error ? error.message : error);
     });
   }, []);
 

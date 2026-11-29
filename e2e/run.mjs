@@ -319,11 +319,12 @@ try {
       run("adb", [
         "logcat",
         "-d",
+        "-t",
+        "500",
         "-v",
         "time",
         "*:W",
         "ReactNativeJS:V",
-        "ActivityManager:I",
       ]),
     );
   }

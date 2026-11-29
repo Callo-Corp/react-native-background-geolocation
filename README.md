@@ -105,6 +105,16 @@ Core Location delivers them, filtered by `distanceFilterMeters`.
 | `E_TIMEOUT`              | `getCurrentPosition` did not get a position in time.                                                               |
 | `E_START_FAILED`         | Tracking could not start: the app is in the background on Android, or `UIBackgroundModes` lacks `location` on iOS. |
 
+### JavaScript in the background
+
+Location events keep reaching JavaScript while the app is in the background,
+but React Native pauses JavaScript timers on Android until the app returns to
+the foreground. Code that runs in an `onLocation` listener must not wait on
+`setTimeout`. The `fetch` polyfill resolves its promise with a timer, so on
+Android a background `await fetch(...)` does not settle until the app is
+foregrounded, even though the request is sent. Clients built on
+`XMLHttpRequest` events, such as axios, keep working.
+
 ## Web
 
 `index.web.ts` implements the same API with `navigator.geolocation`, so apps
