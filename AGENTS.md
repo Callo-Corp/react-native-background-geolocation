@@ -9,15 +9,14 @@ Format and Linting
 pnpm format
 pnpm lint:fix
 
-# C++ and Objective-C++
-clang-format -i $(git ls-files 'cpp/*' 'ios/*.h' 'ios/*.mm' 'tests/cpp/*')
-clang-tidy cpp/core/*.cpp tests/cpp/core_test.cpp -- -std=c++20 -Icpp
+# Objective-C++
+clang-format -i ios/*.h ios/*.mm
 
 # Swift
-swift format --in-place --recursive ios
+swift format --in-place --recursive ios Package.swift
 
 # Kotlin
-./gradlew spotlessApply lintDebug testDebugUnitTest
+cd android && ./gradlew spotlessApply lintDebug
 ```
 
 Checks
@@ -26,7 +25,7 @@ Checks
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm test:cpp
+pnpm codegen
 pnpm test:android
 pnpm test:ios
 ```
@@ -63,8 +62,8 @@ if (condition) doSomething()
 guard let location else { return }
 ```
 
-```cpp
-if (condition) doSomething();
+```objc
+if (condition) [self doSomething];
 ```
 
 Prefer:
@@ -97,11 +96,11 @@ guard let location else {
 }
 ```
 
-C++:
+Objective-C++:
 
-```cpp
+```objc
 if (condition) {
-  doSomething();
+  [self doSomething];
 }
 ```
 
@@ -155,4 +154,4 @@ const lastName = user.lastName;
 const fullName = `${firstName} ${lastName}`;
 ```
 
-The goal is balance: code should be easy to scan vertically, neither crowded nor fragmented. These rules apply equally to TypeScript, Kotlin, Swift and C++.
+The goal is balance: code should be easy to scan vertically, neither crowded nor fragmented. These rules apply equally to TypeScript, Kotlin, Swift and Objective-C++.

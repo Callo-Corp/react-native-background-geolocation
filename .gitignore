@@ -20,3 +20,6 @@ temp/
 .env
 .env.*
 !.env.example
+.build/
+.swiftpm/
+android/.kotlin/

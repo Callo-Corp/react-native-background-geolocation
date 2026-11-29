@@ -17,7 +17,7 @@ We follow the [conventional commits specification](https://www.conventionalcommi
 
 ## Releasing on GitHub
 
-This package is not published to npm. Apps install it straight from GitHub, and `prepare` runs `pnpm codegen` and `pnpm build` on install:
+This package is not published to npm. Apps install it straight from GitHub, and `prepare` runs `pnpm build` on install:
 
 ```sh
 npm version <patch|minor|major>
@@ -25,22 +25,28 @@ git push --follow-tags
 pnpm add github:Callo-Corp/react-native-background-geolocation#v<version>
 ```
 
-Only the files listed under `files` in `package.json` are installed — the C++ sources, the compiled `dist/`, the wasm artifact, the type definitions and the platform glue. `scripts/` is not installed: it only serves contributors regenerating artifacts.
-
-`prepare` builds the wasm artifact too, so the installing machine needs Emscripten or Docker.
+Only the files listed under `files` in `package.json` are installed: the compiled `dist/`, the type definitions with the codegen spec in `types/`, the Kotlin and Swift sources, the Objective-C++ glue, the Android manifest and the podspec. `scripts/`, the tests and the standalone Gradle and Swift Package files are not installed: they only serve contributors.
 
 ## Scripts
 
 The `package.json` file contains various scripts for common tasks:
 
 - `pnpm install`: setup project by installing dependencies.
-- `pnpm build`: compile TypeScript to `dist/` and copy the codegen spec.
-- `pnpm build:cpp`: configure and build the C++ core (with tests).
-- `pnpm build:wasm`: build `wasm/rnbg-wasm.js` from the C++ core; needs Emscripten or Docker.
+- `pnpm build`: compile TypeScript to `dist/` and `types/`, and copy the codegen spec to `types/codegen`.
+- `pnpm codegen`: build and run React Native codegen, to validate the spec and inspect the generated native interfaces.
 - `pnpm typecheck`: type-check files with TypeScript.
-- `pnpm test:cpp`: build and run the C++ core tests with CTest.
-- `pnpm test`: run the TypeScript and C++ tests plus the type check.
-- `pnpm test:ts`: run the TypeScript unit tests with Vitest.
-- `pnpm test:android`: run the dependency-free Java unit-test harness.
-- `pnpm test:ios`: run the Objective-C++ unit tests on macOS.
-- `pnpm codegen`: regenerate the React Native codegen artifacts.
+- `pnpm lint`: lint files with ESLint.
+- `pnpm format:check`: check formatting with Prettier.
+- `pnpm test`: run the TypeScript tests and the type check.
+- `pnpm test:ts`: run the TypeScript unit tests with Vitest, with 100% coverage.
+- `pnpm test:android`: run the Kotlin unit tests with Robolectric; needs JDK 17 and the Android SDK.
+- `pnpm test:ios`: run the Swift unit tests with XCTest on an iOS simulator; needs macOS and Xcode.
+
+## Continuous integration
+
+Each language has its own workflow in `.github/workflows`:
+
+- `typescript.yml`: ESLint, Prettier, type check, Vitest and codegen.
+- `kotlin.yml`: ktlint through Spotless, Android lint and Robolectric unit tests.
+- `swift.yml`: `swift format lint --strict` and XCTest on an iOS simulator.
+- `objective-cpp.yml`: `clang-format --Werror` and a build of a new React Native app that installs the packed library, which compiles the podspec, the Swift module and the Objective-C++ glue for iOS.

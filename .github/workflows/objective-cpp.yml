@@ -1,0 +1,80 @@
+name: Objective-C++
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - run: pip install clang-format==23.1.5
+
+      - run: clang-format --dry-run --Werror ios/*.h ios/*.mm
+
+  build:
+    runs-on: macos-latest
+
+    strategy:
+      matrix:
+        linkage: [static, dynamic]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: library
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: library/pnpm-lock.yaml
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: library
+
+      - run: pnpm build
+        working-directory: library
+
+      - run: pnpm pack --out "$RUNNER_TEMP/library.tgz"
+        working-directory: library
+
+      - run: npx --yes @react-native-community/cli@20.2.0 init ExampleApp --version 0.88.1 --skip-install --skip-git-init
+
+      - run: npm install
+        working-directory: ExampleApp
+
+      - run: npm install "$RUNNER_TEMP/library.tgz"
+        working-directory: ExampleApp
+
+      - run: bundle install && bundle exec pod install
+        working-directory: ExampleApp/ios
+        env:
+          USE_FRAMEWORKS: ${{ matrix.linkage }}
+
+      - run: >
+          xcodebuild build
+          -workspace ExampleApp.xcworkspace
+          -scheme ExampleApp
+          -configuration Debug
+          -sdk iphonesimulator
+          -destination "generic/platform=iOS Simulator"
+          CODE_SIGNING_ALLOWED=NO
+        working-directory: ExampleApp/ios
