@@ -1,7 +1,7 @@
 node_modules/
 build/
 .gradle/
-android/.cxx/
+.cxx/
 android/build/
 android/generated/
 android/local.properties

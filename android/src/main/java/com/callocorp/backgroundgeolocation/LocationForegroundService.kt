@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationManager
@@ -23,14 +26,41 @@ class LocationForegroundService : Service() {
 
   private lateinit var locationManager: LocationManager
 
+  private var locationRequest: LocationRequestCompat? = null
+  private var locationEnabled = false
+
   private val locationListener = LocationListenerCompat { location ->
     onLocation?.invoke(location)
+  }
+
+  private val providerChangeReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      val enabled = LocationManagerCompat.isLocationEnabled(locationManager)
+
+      if (enabled == locationEnabled) {
+        return
+      }
+
+      locationEnabled = enabled
+
+      if (enabled) {
+        requestLocationUpdates()
+      }
+    }
   }
 
   override fun onCreate() {
     super.onCreate()
 
     locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+    locationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
+
+    ContextCompat.registerReceiver(
+      this,
+      providerChangeReceiver,
+      IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION),
+      ContextCompat.RECEIVER_NOT_EXPORTED
+    )
   }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -57,29 +87,41 @@ class LocationForegroundService : Service() {
       return START_NOT_STICKY
     }
 
-    val locationRequest = LocationRequestCompat.Builder(options.intervalMs)
+    locationRequest = LocationRequestCompat.Builder(options.intervalMs)
       .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
       .setMinUpdateIntervalMillis(options.intervalMs)
       .setMinUpdateDistanceMeters(options.distanceFilterMeters)
       .build()
 
-    LocationManagerCompat.removeUpdates(locationManager, locationListener)
-    LocationManagerCompat.requestLocationUpdates(
-      locationManager,
-      selectLocationProvider(locationManager),
-      locationRequest,
-      ContextCompat.getMainExecutor(this),
-      locationListener
-    )
+    requestLocationUpdates()
 
     return START_NOT_STICKY
   }
 
   @SuppressLint("MissingPermission")
   override fun onDestroy() {
+    unregisterReceiver(providerChangeReceiver)
     LocationManagerCompat.removeUpdates(locationManager, locationListener)
 
     super.onDestroy()
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun requestLocationUpdates() {
+    val request = locationRequest
+
+    if (request == null) {
+      return
+    }
+
+    LocationManagerCompat.removeUpdates(locationManager, locationListener)
+    LocationManagerCompat.requestLocationUpdates(
+      locationManager,
+      selectLocationProvider(locationManager),
+      request,
+      ContextCompat.getMainExecutor(this),
+      locationListener
+    )
   }
 
   private fun createNotification(options: TrackingOptions): Notification {

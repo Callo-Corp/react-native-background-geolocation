@@ -99,6 +99,25 @@ class LocationForegroundServiceTest {
   }
 
   @Test
+  fun forwardsLocationUpdatesAfterLocationIsTurnedOn() {
+    shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+    shadowOf(locationManager).setLocationEnabled(false)
+
+    Robolectric.buildService(LocationForegroundService::class.java, createIntent())
+      .create()
+      .startCommand(0, 1)
+
+    shadowOf(locationManager).setLocationEnabled(true)
+    application.sendBroadcast(Intent(LocationManager.PROVIDERS_CHANGED_ACTION))
+    shadowOf(Looper.getMainLooper()).idle()
+
+    shadowOf(locationManager).simulateLocation(createLocation())
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(1, receivedLocations.size)
+  }
+
+  @Test
   fun stopsForwardingLocationUpdatesAfterDestroy() {
     shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
