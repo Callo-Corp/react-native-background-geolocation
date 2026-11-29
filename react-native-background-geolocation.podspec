@@ -14,6 +14,7 @@ Pod::Spec.new do |s|
   s.source = { :git => package["repository"]["url"], :tag => "v#{s.version}" }
 
   s.source_files = "ios/*.{h,mm,swift}"
+  s.private_header_files = "ios/*.h"
   s.swift_version = "5.0"
   s.frameworks = "CoreLocation"
 

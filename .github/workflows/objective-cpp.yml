@@ -39,6 +39,7 @@ jobs:
     runs-on: macos-latest
 
     strategy:
+      fail-fast: false
       matrix:
         linkage: [static, dynamic]
 
