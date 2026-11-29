@@ -1,0 +1,99 @@
+{
+  "name": "@callo-corp/react-native-background-geolocation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native background geolocation for React Native. TurboModule written in Kotlin (Android) and Swift (iOS) — zero third-party native dependencies, no license key.",
+  "main": "./dist/index.js",
+  "types": "./types/index.d.ts",
+  "files": [
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main",
+    "dist",
+    "ios/*.swift",
+    "ios/*.h",
+    "ios/*.mm",
+    "types",
+    "LICENSE",
+    "react-native-background-geolocation.podspec"
+  ],
+  "scripts": {
+    "build": "tsc --build --clean && tsc && node scripts/copy-codegen-spec.js",
+    "codegen": "pnpm run build && react-native codegen --path . --platform all --source library",
+    "prepare": "pnpm codegen && pnpm run build",
+    "test": "pnpm run test:ts && pnpm run typecheck",
+    "test:ts": "vitest run --config vitest.config.mts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write **/*.{js,ts,tsx,json,css,md,html,yml,yaml} !coverage/**/* !pnpm-lock.yaml --ignore-path .gitignore",
+    "format:check": "prettier --check **/*.{js,ts,tsx,json,css,md,html,yml,yaml} !coverage/**/* !pnpm-lock.yaml --ignore-path .gitignore",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "react-native",
+    "react",
+    "geolocation",
+    "background-geolocation",
+    "background-location",
+    "location-tracking",
+    "gps",
+    "foreground-service",
+    "turbo-module",
+    "new-architecture",
+    "kotlin",
+    "swift",
+    "android",
+    "ios",
+    "mobile",
+    "native-module"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Callo-Corp/react-native-background-geolocation.git"
+  },
+  "author": "Gabriel Logan",
+  "license": "BSD-3-Clause",
+  "bugs": {
+    "url": "https://github.com/Callo-Corp/react-native-background-geolocation/issues"
+  },
+  "homepage": "https://github.com/Callo-Corp/react-native-background-geolocation#readme",
+  "peerDependencies": {
+    "react": ">=18.3.1",
+    "react-native": ">=0.76.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@react-native-community/cli": "^20.2.0",
+    "@react-native/codegen": "0.88.1",
+    "@react-native/gradle-plugin": "^0.88.1",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-react": "^7.37.5",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.1",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  },
+  "codegenConfig": {
+    "name": "RNBackgroundGeolocationSpec",
+    "type": "modules",
+    "jsSrcsDir": "types/codegen",
+    "outputDir": {
+      "android": "android/generated",
+      "ios": "ios/generated"
+    },
+    "android": {
+      "javaPackageName": "com.callocorp.backgroundgeolocation"
+    },
+    "ios": {
+      "modulesProvider": {
+        "NativeBackgroundGeolocation": "BackgroundGeolocationModuleProvider"
+      }
+    }
+  }
+}
