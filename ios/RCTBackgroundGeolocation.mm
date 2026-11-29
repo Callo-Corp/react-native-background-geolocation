@@ -1,5 +1,7 @@
 #import "RCTBackgroundGeolocation.h"
 
+#import <CoreLocation/CoreLocation.h>
+
 #if __has_include(<react_native_background_geolocation/react_native_background_geolocation-Swift.h>)
 #import <react_native_background_geolocation/react_native_background_geolocation-Swift.h>
 #else

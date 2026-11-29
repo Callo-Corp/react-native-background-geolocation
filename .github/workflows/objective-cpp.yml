@@ -13,6 +13,8 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "tsconfig.build.json"
+      - "e2e/**"
+      - "scripts/find-ios-simulator.sh"
       - ".github/workflows/objective-cpp.yml"
 
 permissions:
@@ -92,28 +94,28 @@ jobs:
           key: ccache-${{ runner.os }}-${{ matrix.linkage }}-rn-${{ env.REACT_NATIVE_VERSION }}-${{ github.sha }}
           restore-keys: ccache-${{ runner.os }}-${{ matrix.linkage }}-rn-${{ env.REACT_NATIVE_VERSION }}-
 
-      - run: pnpm install --frozen-lockfile
-        working-directory: library
-
-      - run: pnpm build
-        working-directory: library
-
-      - run: pnpm pack --out "$RUNNER_TEMP/library.tgz"
-        working-directory: library
-
       - run: npx --yes @react-native-community/cli@20.2.0 init ExampleApp --version "$REACT_NATIVE_VERSION" --skip-install --skip-git-init
 
-      - run: npm install
-        working-directory: ExampleApp
+      - run: sh library/e2e/prepare-app.sh ExampleApp
 
-      - run: npm install "$RUNNER_TEMP/library.tgz"
-        working-directory: ExampleApp
+      - run: |
+          /usr/libexec/PlistBuddy \
+            -c "Add :NSLocationWhenInUseUsageDescription string End-to-end test" \
+            -c "Add :UIBackgroundModes array" \
+            -c "Add :UIBackgroundModes:0 string location" \
+            ExampleApp/ios/ExampleApp/Info.plist
 
       - run: bundle install && bundle exec pod install
         working-directory: ExampleApp/ios
         env:
           USE_FRAMEWORKS: ${{ matrix.linkage }}
           USE_CCACHE: 1
+
+      - run: |
+          simulator_id=$(sh library/scripts/find-ios-simulator.sh)
+
+          echo "E2E_DEVICE_ID=$simulator_id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$simulator_id"
 
       - run: ccache --zero-stats
 
@@ -122,9 +124,26 @@ jobs:
           -workspace ExampleApp.xcworkspace
           -scheme ExampleApp
           -configuration Debug
-          -sdk iphonesimulator
-          -destination "generic/platform=iOS Simulator"
+          -destination "id=$E2E_DEVICE_ID"
+          -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
         working-directory: ExampleApp/ios
 
       - run: ccache --show-stats
+
+      - run: |
+          app_path=build/Build/Products/Debug-iphonesimulator/ExampleApp.app
+
+          echo "E2E_APP_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app_path/Info.plist")" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$E2E_DEVICE_ID" -b
+          xcrun simctl install "$E2E_DEVICE_ID" "$app_path"
+        working-directory: ExampleApp/ios
+
+      - run: sh ../library/e2e/start-metro.sh
+        working-directory: ExampleApp
+
+      - run: node ../library/e2e/run.mjs ios
+        working-directory: ExampleApp
+
+      - if: failure()
+        run: cat ExampleApp/metro.log
