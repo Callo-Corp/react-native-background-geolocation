@@ -12,6 +12,7 @@ export default defineConfig([
     "android/build",
     "android/generated",
     "ios/generated",
+    "example",
   ]),
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,cts}"],

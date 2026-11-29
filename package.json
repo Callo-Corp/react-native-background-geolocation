@@ -29,8 +29,8 @@
     "test:ios": "sh scripts/test-ios.sh",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"**/*.{js,ts,tsx,json,css,md,html,yml,yaml}\" \"!coverage/**/*\" \"!pnpm-lock.yaml\" --ignore-path .gitignore",
-    "format:check": "prettier --check \"**/*.{js,ts,tsx,json,css,md,html,yml,yaml}\" \"!coverage/**/*\" \"!pnpm-lock.yaml\" --ignore-path .gitignore",
+    "format": "prettier --write \"**/*.{js,ts,tsx,json,css,md,html,yml,yaml}\" \"!coverage/**/*\" \"!example/**/*\" \"!pnpm-lock.yaml\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{js,ts,tsx,json,css,md,html,yml,yaml}\" \"!coverage/**/*\" \"!example/**/*\" \"!pnpm-lock.yaml\" --ignore-path .gitignore",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
