@@ -5,14 +5,15 @@
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
-    "lint": "eslint .",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint .",
     "start": "react-native start",
     "test": "jest"
   },
   "dependencies": {
+    "@callo-corp/react-native-background-geolocation": "link:..",
+    "@react-native/new-app-screen": "0.88.1",
     "react": "19.3.0",
     "react-native": "0.88.1",
-    "@react-native/new-app-screen": "0.88.1",
     "react-native-safe-area-context": "^5.5.2"
   },
   "devDependencies": {

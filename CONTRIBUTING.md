@@ -42,6 +42,22 @@ The `package.json` file contains various scripts for common tasks:
 - `pnpm test:android`: run the Kotlin unit tests with Robolectric; needs JDK 17 and the Android SDK.
 - `pnpm test:ios`: run the Swift unit tests with XCTest on an iOS simulator; needs macOS and Xcode.
 
+## Example app
+
+`example/` is a bare React Native CLI app linked to the library with `link:..`. Metro resolves the library from `src/`, so JavaScript changes reload without a build. Native code is compiled from `android/` and `ios/`, and codegen reads the spec from `types/codegen`, so build the library before installing pods or running the app:
+
+```sh
+pnpm install
+pnpm build
+cd example
+pnpm install
+cd ios && bundle install && bundle exec pod install && cd ..
+pnpm android
+pnpm ios
+```
+
+Run `pnpm build` again after changing `src/codegen/NativeBackgroundGeolocation.ts`.
+
 ## Continuous integration
 
 Each language has its own workflow in `.github/workflows`:
