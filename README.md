@@ -12,7 +12,29 @@ stale location as offline.
 ## Installation
 
 ```sh
-pnpm add github:Callo-Corp/react-native-background-geolocation#v<version>
+# npm
+npm install github:Callo-Corp/react-native-background-geolocation#v1.0.0
+
+# yarn
+yarn add github:Callo-Corp/react-native-background-geolocation#v1.0.0
+
+# pnpm
+pnpm add github:Callo-Corp/react-native-background-geolocation#v1.0.0
+```
+
+The package is built on install by its `prepare` script. pnpm 10 only runs
+build scripts of dependencies listed in `onlyBuiltDependencies`, so with pnpm
+add it to your `package.json`:
+
+```json
+"pnpm": {
+  "onlyBuiltDependencies": ["@callo-corp/react-native-background-geolocation"]
+}
+```
+
+Then install the pods:
+
+```sh
 cd ios && bundle exec pod install
 ```
 
